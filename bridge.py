@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import signal
 import sys
 import time
@@ -20,16 +21,22 @@ MQTT_CLIENT: mqtt.Client | None = None
 HTTP_SESSION = requests.Session()
 CONFIG: dict[str, Any] = {}
 SHUTDOWN_REQUESTED = False
+API_KEY_PATTERN = re.compile(r"(api_key=)[^&\s\"')]+")
+
+
+class RedactingFormatter(logging.Formatter):
+    """Hide the Dawarich API key, which libraries log as part of the request URL."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        return API_KEY_PATTERN.sub(r"\1[REDACTED]", super().format(record))
 
 
 def configure_logging() -> None:
     log_level_name = os.getenv("LOG_LEVEL", "INFO").upper()
     log_level = getattr(logging, log_level_name, logging.INFO)
-    logging.basicConfig(
-        level=log_level,
-        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-        handlers=[logging.StreamHandler(sys.stdout)],
-    )
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(RedactingFormatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s"))
+    logging.basicConfig(level=log_level, handlers=[handler])
 
 
 def get_required_env(name: str) -> str:
@@ -131,10 +138,8 @@ def forward_to_dawarich(topic: str, location_data: dict[str, Any]) -> None:
 
     if response.status_code in (200, 201, 204):
         LOGGER.info(
-            "Successfully forwarded location from topic '%s' to Dawarich (lat: %s, lon: %s, timestamp: %s)",
+            "Successfully forwarded location from topic '%s' to Dawarich (timestamp: %s)",
             topic,
-            payload.get("lat"),
-            payload.get("lon"),
             payload.get("tst"),
         )
         return
