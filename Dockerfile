@@ -1,20 +1,27 @@
-FROM python:3.14.11-slim-bookworm
+# Both stages track Chainguard's rolling tags. Build with --pull so they stay
+# current and on the same Python version.
+FROM cgr.dev/chainguard/python:latest-dev AS build
+
+USER root
+
+COPY requirements.txt /tmp/requirements.txt
+
+RUN python -m pip install --no-cache-dir --target /deps -r /tmp/requirements.txt
+
+# Minimal runtime: no shell or package manager, runs as non-root (UID 65532).
+FROM cgr.dev/chainguard/python:latest
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PYTHONPATH=/deps
 
 WORKDIR /app
 
-COPY requirements.txt .
-
-RUN python -m pip install --no-cache-dir --upgrade pip \
-    && python -m pip install --no-cache-dir -r requirements.txt
-
+COPY --from=build /deps /deps
 COPY bridge.py ./bridge.py
 
-RUN useradd --create-home --uid 1000 bridge && chown -R bridge:bridge /app
+# Fail the build if a base image update breaks the app's imports.
+RUN ["/usr/bin/python", "-c", "import bridge"]
 
-USER bridge
-
-CMD ["python", "bridge.py"]
+# The base image's entrypoint is /usr/bin/python.
+CMD ["bridge.py"]

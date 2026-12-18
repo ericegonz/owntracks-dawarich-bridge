@@ -130,13 +130,13 @@ python bridge.py
 ## Build the Container Manually
 
 ```bash
-docker build -t ericegonz/owntracks-dawarich-bridge:local .
+docker build --pull -t ericegonz/owntracks-dawarich-bridge:local .
 ```
 
 ## Publish to Docker Hub
 
 ```bash
-docker build -t ericegonz/owntracks-dawarich-bridge:tagname .
+docker build --pull -t ericegonz/owntracks-dawarich-bridge:tagname .
 docker push ericegonz/owntracks-dawarich-bridge:tagname
 ```
 
